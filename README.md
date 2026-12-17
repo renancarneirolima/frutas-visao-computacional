@@ -1,2 +1,3 @@
-# frutas-visao-computacional
-Classificador de imagens de 12 frutas em Python, com treinamento e testes reproduzíveis.
+# Visão Computacional: 12 Frutas
+
+Projeto em Python para identificar frutas a partir de imagens. A base e as condições de teste estão descritas em [DATASET.md](DATASET.md).
