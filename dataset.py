@@ -70,15 +70,33 @@ def download_one(root, task):
 
 
 def fetch(root):
-    # Same total per class; distributes examples among chosen varieties.
-    groups = [
-        (split, label, variety, count // len(varieties) + (i < count % len(varieties)))
-        for split, count in (("Training", 72), ("Test", 30))
-        for label, varieties in CLASSES.items()
-        for i, variety in enumerate(varieties)
-    ]
-    with ThreadPoolExecutor(max_workers=10) as pool:
-        tasks = [row for group in pool.map(list_group, groups) for row in group]
+    index_path = Path(__file__).resolve().parent / "dataset-index.json"
+    if index_path.is_file():
+        index = json.loads(index_path.read_text(encoding="utf-8"))
+        if index["revision"] != REVISION:
+            raise ValueError("O índice das imagens não corresponde à revisão da base.")
+        tasks = []
+        for label, splits in index["by_class"].items():
+            for split, varieties in splits.items():
+                if split not in {"Training", "Test"}:
+                    raise ValueError(f"Split inválido: {split}")
+                for variety, names in varieties.items():
+                    if variety not in CLASSES[label]:
+                        raise ValueError(f"Variedade inválida: {variety}")
+                    for name in names:
+                        if "/" in name or "\\" in name or not name.lower().endswith(".jpg"):
+                            raise ValueError(f"Nome inválido no índice: {name}")
+                        tasks.append((split, label, variety, name))
+    else:
+        # Same total per class; distributes examples among chosen varieties.
+        groups = [
+            (split, label, variety, count // len(varieties) + (i < count % len(varieties)))
+            for split, count in (("Training", 72), ("Test", 30))
+            for label, varieties in CLASSES.items()
+            for i, variety in enumerate(varieties)
+        ]
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            tasks = [row for group in pool.map(list_group, groups) for row in group]
     print(f"{len(tasks)} imagens selecionadas; baixando.", flush=True)
     with ThreadPoolExecutor(max_workers=20) as pool:
         rows = list(pool.map(lambda row: download_one(root, row), tasks))
